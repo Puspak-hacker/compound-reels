@@ -76,14 +76,14 @@
         .reel-container { scroll-snap-type: y mandatory; height: 100vh; overflow-y: scroll; scrollbar-width: none; }
         .reel-container::-webkit-scrollbar { display: none; }
         
-        .reel-card { scroll-snap-align: start; height: 100vh; display: flex; flex-direction: column; justify-content: space-between; padding: 84px 24px 24px 24px; background-color: #0c0c0c; position: relative; }
+        .reel-card { scroll-snap-align: start; height: 100vh; display: flex; flex-direction: column; justify-content: space-between; padding: 84px 24px 86px 24px; background-color: #0c0c0c; position: relative; }
         
         .header { display: flex; justify-content: space-between; align-items: center; font-size: 12px; font-family: monospace; color: #00ffff; }
         
-        .image-box { width: 100%; max-width: 350px; height: 42vh; background: #fff; border-radius: 20px; display: flex; align-items: center; justify-content: center; margin: auto; padding: 15px; box-shadow: 0 10px 30px rgba(0,0,0,0.5); color: #333; font-family: monospace; font-size: 13px; text-align: center; }
+        .image-box { width: 100%; max-width: 350px; height: 40vh; background: #fff; border-radius: 20px; display: flex; align-items: center; justify-content: center; margin: auto; padding: 15px; box-shadow: 0 10px 30px rgba(0,0,0,0.5); color: #333; font-family: monospace; font-size: 13px; text-align: center; }
         .image-box img { max-width: 100%; max-height: 100%; object-fit: contain; }
         
-        .footer { padding-bottom: 24px; }
+        .footer { padding-bottom: 12px; }
         .formula { font-size: 34px; font-weight: 900; margin-bottom: 6px; letter-spacing: 1px; color: #ffffff; }
         .formula sub { font-size: 0.6em; vertical-align: sub; }
         .name { font-size: 14px; color: #bbb; margin-bottom: 14px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.4; }
@@ -106,12 +106,120 @@
             transition: transform 0.2s;
         }
         .pubchem-btn:active { transform: scale(0.95); }
+
+        /* Discoveries Menu Styles */
+        .discoveries-container {
+            display: none;
+            height: 100vh;
+            overflow-y: scroll;
+            scroll-snap-type: y mandatory;
+            scrollbar-width: none;
+            background: #050505;
+        }
+        .discoveries-container::-webkit-scrollbar { display: none; }
+
+        .discovery-card {
+            scroll-snap-align: start;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            padding: 36px 24px 92px 24px;
+            background: radial-gradient(circle at top right, rgba(0, 255, 255, 0.08), #0b0b0b 60%);
+            border-bottom: 1px solid #1a1a1a;
+        }
+        .discovery-badge {
+            display: inline-block;
+            background: rgba(0, 255, 255, 0.14);
+            border: 1px solid rgba(0, 255, 255, 0.35);
+            color: #00ffff;
+            font-family: monospace;
+            font-size: 11px;
+            padding: 4px 10px;
+            border-radius: 12px;
+        }
+        .discovery-body {
+            my: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+        }
+        .discovery-title {
+            font-size: 24px;
+            font-weight: 800;
+            line-height: 1.3;
+            color: #fff;
+        }
+        .discovery-abstract {
+            font-size: 14px;
+            line-height: 1.55;
+            color: #bbb;
+            display: -webkit-box;
+            -webkit-line-clamp: 6;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+        }
+        .discovery-authors {
+            font-size: 12px;
+            color: #888;
+            font-family: monospace;
+        }
+        .discovery-journal {
+            display: inline-block;
+            background: #1a1a1a;
+            border: 1px solid #333;
+            padding: 8px 14px;
+            border-radius: 20px;
+            font-size: 12px;
+            color: #ffdd00;
+            font-family: monospace;
+            max-width: 100%;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        /* Bottom Shelf Navigation */
+        .bottom-shelf {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            width: 100%;
+            height: 64px;
+            background: rgba(10, 10, 10, 0.92);
+            border-top: 1px solid rgba(255, 255, 255, 0.14);
+            backdrop-filter: blur(10px);
+            display: flex;
+            justify-content: space-around;
+            align-items: center;
+            z-index: 150;
+            padding: 0 16px;
+        }
+        .shelf-btn {
+            flex: 1;
+            height: 100%;
+            background: none;
+            border: none;
+            color: #777;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 4px;
+            font-family: monospace;
+            font-size: 11px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: color 0.2s;
+        }
+        .shelf-btn .icon { font-size: 18px; }
+        .shelf-btn.active { color: #00ffff; }
     </style>
 </head>
 <body>
 
     <!-- Top Search Header -->
-    <div class="top-bar">
+    <div class="top-bar" id="topBar">
         <input type="text" id="searchInput" class="search-input" placeholder="Search name, formula, or CID...">
         <button onclick="handleSearch()" class="search-btn">SEARCH</button>
         <button onclick="resetToRandom()" id="resetBtn" class="reset-btn" style="display: none;">RANDOM</button>
@@ -128,17 +236,41 @@
     <!-- Reels Container -->
     <div id="feed" class="reel-container" style="display: none;"></div>
 
+    <!-- Latest Chemistry Discoveries Container -->
+    <div id="discoveriesFeed" class="discoveries-container"></div>
+
+    <!-- Bottom Shelf Navigation -->
+    <nav class="bottom-shelf">
+        <button id="tabReels" class="shelf-btn active" onclick="switchTab('reels')">
+            <span class="icon">🧪</span>
+            <span>REELS</span>
+        </button>
+        <button id="tabDiscoveries" class="shelf-btn" onclick="switchTab('discoveries')">
+            <span class="icon">🔬</span>
+            <span>DISCOVERIES</span>
+        </button>
+    </nav>
+
     <script>
         const PUBCHEM_BASE = 'https://pubchem.ncbi.nlm.nih.gov/rest';
+        const topBar = document.getElementById('topBar');
         const feed = document.getElementById('feed');
+        const discoveriesFeed = document.getElementById('discoveriesFeed');
         const loader = document.getElementById('loader');
         const loaderText = document.getElementById('loaderText');
         const searchInput = document.getElementById('searchInput');
         const searchBanner = document.getElementById('searchBanner');
         const resetBtn = document.getElementById('resetBtn');
+        const tabReels = document.getElementById('tabReels');
+        const tabDiscoveries = document.getElementById('tabDiscoveries');
 
         let isLoading = false;
         let isSearchMode = false;
+        let activeTab = 'reels';
+
+        let discoveriesLoaded = false;
+        let isLoadingDiscoveries = false;
+        let discoveriesPage = 1;
 
         searchInput.addEventListener('keypress', (e) => {
             if (e.key === 'Enter') handleSearch();
@@ -146,7 +278,6 @@
 
         const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-        // Retry wrapper for PubChem rate-limiting (503 / 429)
         async function fetchWithRetry(url, retries = 2, baseDelayMs = 450) {
             let lastError;
             for (let attempt = 0; attempt <= retries; attempt++) {
@@ -165,6 +296,34 @@
                 }
             }
             throw lastError || new Error('Network request failed');
+        }
+
+        function switchTab(tab) {
+            activeTab = tab;
+            if (tab === 'reels') {
+                tabReels.classList.add('active');
+                tabDiscoveries.classList.remove('active');
+                topBar.style.display = 'flex';
+                discoveriesFeed.style.display = 'none';
+                if (feed.children.length > 0) {
+                    loader.style.display = 'none';
+                    feed.style.display = 'block';
+                }
+            } else {
+                tabDiscoveries.classList.add('active');
+                tabReels.classList.remove('active');
+                topBar.style.display = 'none';
+                searchBanner.style.display = 'none';
+                feed.style.display = 'none';
+                if (!discoveriesLoaded) {
+                    loader.style.display = 'flex';
+                    loaderText.innerText = 'LOADING LATEST CHEMISTRY DISCOVERIES...';
+                    fetchLatestDiscoveries();
+                } else {
+                    loader.style.display = 'none';
+                    discoveriesFeed.style.display = 'block';
+                }
+            }
         }
 
         function formatFormula(formula) {
@@ -187,7 +346,7 @@
         }
 
         function showBanner(text) {
-            if (!text) {
+            if (!text || activeTab !== 'reels') {
                 searchBanner.style.display = 'none';
                 searchBanner.textContent = '';
                 return;
@@ -254,11 +413,13 @@
                         feed.appendChild(createReelCard(prop));
                     });
 
-                    loader.style.display = 'none';
-                    feed.style.display = 'block';
+                    if (activeTab === 'reels') {
+                        loader.style.display = 'none';
+                        feed.style.display = 'block';
+                    }
                     success = true;
                 } catch (err) {
-                    // Retry next batch if network or parse hiccup occurs
+                    // Retry next batch
                 }
             }
 
@@ -266,12 +427,10 @@
         }
 
         async function resolveCids(query) {
-            // 1. Numeric CID
             if (/^\d+$/.test(query)) {
                 return { cids: [parseInt(query, 10)], matchedVia: 'cid' };
             }
 
-            // 2. Molecular formula (e.g. C8H10N4O2, H2SO4)
             if (looksLikeFormula(query)) {
                 const formulaRes = await fetchWithRetry(
                     `${PUBCHEM_BASE}/pug/compound/fastformula/${encodeURIComponent(query)}/cids/JSON`
@@ -283,7 +442,6 @@
                 }
             }
 
-            // 3. Exact name / synonym
             const nameRes = await fetchWithRetry(
                 `${PUBCHEM_BASE}/pug/compound/name/${encodeURIComponent(query)}/cids/JSON`
             );
@@ -293,7 +451,6 @@
                 if (cids.length > 0) return { cids, matchedVia: 'name' };
             }
 
-            // 4. Autocomplete fallback for typos / partial names
             const autoRes = await fetchWithRetry(
                 `${PUBCHEM_BASE}/autocomplete/compound/${encodeURIComponent(query)}/json?limit=5`,
                 1
@@ -322,6 +479,7 @@
             const query = searchInput.value.trim();
             if (!query) return;
 
+            switchTab('reels');
             isSearchMode = true;
             resetBtn.style.display = 'inline-block';
             showBanner('');
@@ -373,10 +531,101 @@
             fetchMoreRandomCompounds();
         }
 
-        // Infinite Scroll Listener
+        // Convert OpenAlex inverted abstract index into plain text
+        function reconstructAbstract(invertedIndex) {
+            if (!invertedIndex) return 'Open the paper below to read the full abstract and experimental findings.';
+            const words = [];
+            for (const [word, positions] of Object.entries(invertedIndex)) {
+                for (const pos of positions) {
+                    words[pos] = word;
+                }
+            }
+            return words.join(' ').slice(0, 420) + (words.join(' ').length > 420 ? '...' : '');
+        }
+
+        function createDiscoveryCard(work) {
+            const title = work.title || 'Untitled Chemistry Research';
+            const date = work.publication_date || work.publication_year || 'Recent';
+            const journal = work.primary_location?.source?.display_name || 'Scientific Publication';
+            const authors = (work.authorships || []).slice(0, 3).map(a => a.author?.display_name).filter(Boolean).join(', ') || 'Research Team';
+            const abstract = reconstructAbstract(work.abstract_inverted_index);
+            const paperUrl = work.doi ? (work.doi.startsWith('http') ? work.doi : `https://doi.org/${work.doi}`) : (work.id || '#');
+
+            const card = document.createElement('div');
+            card.className = 'discovery-card';
+            card.innerHTML = `
+                <div class="header">
+                    <span class="discovery-badge">LATEST DISCOVERY</span>
+                    <span>${date}</span>
+                </div>
+                <div class="discovery-body">
+                    <div class="discovery-title">${title}</div>
+                    <div class="discovery-authors">${authors}</div>
+                    <div class="discovery-abstract">${abstract}</div>
+                </div>
+                <div class="footer">
+                    <div class="meta-row">
+                        <div class="discovery-journal" title="${journal}">${journal}</div>
+                        <a href="${paperUrl}" target="_blank" rel="noopener noreferrer" class="pubchem-btn">
+                            <span>READ PAPER</span> ↗
+                        </a>
+                    </div>
+                </div>
+            `;
+            return card;
+        }
+
+        async function fetchLatestDiscoveries() {
+            if (isLoadingDiscoveries) return;
+            isLoadingDiscoveries = true;
+
+            try {
+                // OpenAlex Chemistry field (field ID 16) sorted by most recent publication date
+                const url = `https://api.openalex.org/works?filter=primary_topic.field.id:16,has_abstract:true&sort=publication_date:desc&per-page=8&page=${discoveriesPage}`;
+                const res = await fetchWithRetry(url);
+                if (!res.ok) throw new Error('Failed to fetch discoveries');
+
+                const data = await res.json();
+                const results = data.results || [];
+                results.forEach(work => {
+                    discoveriesFeed.appendChild(createDiscoveryCard(work));
+                });
+
+                discoveriesPage++;
+                discoveriesLoaded = true;
+                if (activeTab === 'discoveries') {
+                    loader.style.display = 'none';
+                    discoveriesFeed.style.display = 'block';
+                }
+            } catch (err) {
+                if (!discoveriesLoaded) {
+                    discoveriesFeed.innerHTML = `
+                        <div class="discovery-card" style="justify-content: center; align-items: center; text-align: center; gap: 16px;">
+                            <div class="discovery-title">Could not load discoveries right now.</div>
+                            <button class="search-btn" onclick="discoveriesLoaded = false; fetchLatestDiscoveries();">RETRY</button>
+                        </div>
+                    `;
+                    discoveriesLoaded = true;
+                }
+                if (activeTab === 'discoveries') {
+                    loader.style.display = 'none';
+                    discoveriesFeed.style.display = 'block';
+                }
+            }
+
+            isLoadingDiscoveries = false;
+        }
+
+        // Infinite Scroll Listeners
         feed.addEventListener('scroll', () => {
             if (!isSearchMode && feed.scrollTop + feed.clientHeight >= feed.scrollHeight - (window.innerHeight * 2)) {
                 fetchMoreRandomCompounds();
+            }
+        });
+
+        discoveriesFeed.addEventListener('scroll', () => {
+            if (discoveriesFeed.scrollTop + discoveriesFeed.clientHeight >= discoveriesFeed.scrollHeight - (window.innerHeight * 2)) {
+                fetchLatestDiscoveries();
             }
         });
 
