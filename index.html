@@ -251,6 +251,7 @@
         let discoveriesLoaded = false;
         let isLoadingDiscoveries = false;
         let discoveriesPage = 1;
+        const seenDiscoveryDates = new Set();
 
         searchInput.addEventListener('keypress', (e) => {
             if (e.key === 'Enter') handleSearch();
@@ -290,6 +291,7 @@
                 discoveriesLoaded = false;
                 discoveriesFeed.innerHTML = '';
                 discoveriesPage = 1;
+                seenDiscoveryDates.clear();
                 showLoaderSpinning('LOADING LATEST CHEMISTRY DISCOVERIES...');
                 fetchLatestDiscoveries();
             }
@@ -625,7 +627,7 @@
                 const filter = encodeURIComponent(
                     `primary_topic.field.id:16,has_abstract:true,type:article,from_publication_date:${fromDate},to_publication_date:${today}`
                 );
-                const url = `https://api.openalex.org/works?filter=${filter}&sort=publication_date:desc&per-page=16&page=${discoveriesPage}`;
+                const url = `https://api.openalex.org/works?filter=${filter}&sort=publication_date:desc&per-page=50&page=${discoveriesPage}`;
 
                 const res = await fetchWithRetry(url);
                 if (!res.ok) throw new Error('Failed to fetch discoveries');
@@ -633,7 +635,12 @@
                 const data = await res.json();
                 const results = (data.results || []).filter((work) => {
                     const d = work.publication_date;
-                    return isValidIsoDate(d) && d >= fromDate && d <= today && !d.endsWith('-01-01');
+                    if (!isValidIsoDate(d) || d < fromDate || d > today || d.endsWith('-01-01')) {
+                        return false;
+                    }
+                    if (seenDiscoveryDates.has(d)) return false;
+                    seenDiscoveryDates.add(d);
+                    return true;
                 });
 
                 results.forEach(work => discoveriesFeed.appendChild(createDiscoveryCard(work)));
