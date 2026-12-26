@@ -22,6 +22,7 @@
         }
         .search-input {
             flex: 1;
+            min-width: 0;
             background: rgba(255, 255, 255, 0.12);
             border: 1px solid rgba(255, 255, 255, 0.2);
             color: #fff;
@@ -33,30 +34,53 @@
         }
         .search-input::placeholder { color: #aaa; }
         .search-input:focus { border-color: #00ffff; background: rgba(0, 0, 0, 0.8); }
-        .search-btn {
+        .search-btn, .reset-btn {
             background: #00ffff;
             color: #000;
             border: none;
-            padding: 8px 16px;
+            padding: 8px 14px;
             border-radius: 20px;
             font-weight: bold;
-            font-size: 13px;
+            font-size: 12px;
             cursor: pointer;
             font-family: monospace;
+            white-space: nowrap;
+        }
+        .reset-btn {
+            background: rgba(255, 255, 255, 0.15);
+            color: #fff;
+            border: 1px solid rgba(255, 255, 255, 0.25);
         }
 
-        #loader { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100vh; background: #000; color: #00ffff; font-family: monospace; }
+        .search-banner {
+            position: fixed;
+            top: 56px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 100;
+            background: rgba(0, 255, 255, 0.15);
+            border: 1px solid rgba(0, 255, 255, 0.4);
+            color: #00ffff;
+            padding: 4px 12px;
+            border-radius: 12px;
+            font-size: 11px;
+            font-family: monospace;
+            display: none;
+            backdrop-filter: blur(6px);
+        }
+
+        #loader { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100vh; background: #000; color: #00ffff; font-family: monospace; padding: 20px; text-align: center; }
         .spinner { border: 4px solid rgba(255,255,255,0.1); width: 50px; height: 50px; border-radius: 50%; border-left-color: #00ffff; animation: spin 1s linear infinite; margin-bottom: 20px; }
         @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
 
         .reel-container { scroll-snap-type: y mandatory; height: 100vh; overflow-y: scroll; scrollbar-width: none; }
         .reel-container::-webkit-scrollbar { display: none; }
         
-        .reel-card { scroll-snap-align: start; height: 100vh; display: flex; flex-direction: column; justify-content: space-between; padding: 70px 24px 24px 24px; background-color: #0c0c0c; position: relative; }
+        .reel-card { scroll-snap-align: start; height: 100vh; display: flex; flex-direction: column; justify-content: space-between; padding: 84px 24px 24px 24px; background-color: #0c0c0c; position: relative; }
         
         .header { display: flex; justify-content: space-between; align-items: center; font-size: 12px; font-family: monospace; color: #00ffff; }
         
-        .image-box { width: 100%; max-width: 350px; height: 42vh; background: #fff; border-radius: 20px; display: flex; align-items: center; justify-content: center; margin: auto; padding: 15px; box-shadow: 0 10px 30px rgba(0,0,0,0.5); }
+        .image-box { width: 100%; max-width: 350px; height: 42vh; background: #fff; border-radius: 20px; display: flex; align-items: center; justify-content: center; margin: auto; padding: 15px; box-shadow: 0 10px 30px rgba(0,0,0,0.5); color: #333; font-family: monospace; font-size: 13px; text-align: center; }
         .image-box img { max-width: 100%; max-height: 100%; object-fit: contain; }
         
         .footer { padding-bottom: 24px; }
@@ -88,9 +112,12 @@
 
     <!-- Top Search Header -->
     <div class="top-bar">
-        <input type="text" id="searchInput" class="search-input" placeholder="Search compound (e.g. Aspirin, Caffeine, C8H10N4O2)...">
+        <input type="text" id="searchInput" class="search-input" placeholder="Search name, formula, or CID...">
         <button onclick="handleSearch()" class="search-btn">SEARCH</button>
+        <button onclick="resetToRandom()" id="resetBtn" class="reset-btn" style="display: none;">RANDOM</button>
     </div>
+
+    <div id="searchBanner" class="search-banner"></div>
 
     <!-- Loading Screen -->
     <div id="loader">
@@ -102,8 +129,14 @@
     <div id="feed" class="reel-container" style="display: none;"></div>
 
     <script>
+        const PUBCHEM_BASE = 'https://pubchem.ncbi.nlm.nih.gov/rest';
         const feed = document.getElementById('feed');
+        const loader = document.getElementById('loader');
+        const loaderText = document.getElementById('loaderText');
         const searchInput = document.getElementById('searchInput');
+        const searchBanner = document.getElementById('searchBanner');
+        const resetBtn = document.getElementById('resetBtn');
+
         let isLoading = false;
         let isSearchMode = false;
 
@@ -111,12 +144,40 @@
             if (e.key === 'Enter') handleSearch();
         });
 
+        const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+        // Retry wrapper for PubChem rate-limiting (503 / 429)
+        async function fetchWithRetry(url, retries = 2, baseDelayMs = 450) {
+            let lastError;
+            for (let attempt = 0; attempt <= retries; attempt++) {
+                try {
+                    const res = await fetch(url);
+                    if ((res.status === 503 || res.status === 429) && attempt < retries) {
+                        await sleep(baseDelayMs * (attempt + 1));
+                        continue;
+                    }
+                    return res;
+                } catch (err) {
+                    lastError = err;
+                    if (attempt < retries) {
+                        await sleep(baseDelayMs * (attempt + 1));
+                    }
+                }
+            }
+            throw lastError || new Error('Network request failed');
+        }
+
         function formatFormula(formula) {
             if (!formula || formula === 'N/A') return 'N/A';
             return formula.replace(/(\d+)/g, '<sub>$1</sub>');
         }
 
-        // Expanded range up to 100,000,000 compounds for massive variety
+        function looksLikeFormula(input) {
+            const trimmed = input.trim();
+            if (/\s/.test(trimmed)) return false;
+            return /^(?:[A-Z][a-z]?\d*){2,}$/.test(trimmed) && /\d/.test(trimmed);
+        }
+
         function getRandomCids(count = 5) {
             const cids = [];
             for (let i = 0; i < count; i++) {
@@ -125,13 +186,23 @@
             return cids;
         }
 
+        function showBanner(text) {
+            if (!text) {
+                searchBanner.style.display = 'none';
+                searchBanner.textContent = '';
+                return;
+            }
+            searchBanner.textContent = text;
+            searchBanner.style.display = 'block';
+        }
+
         function createReelCard(prop) {
             const cid = prop.CID;
-            const name = prop.IUPACName || 'Chemical Compound';
+            const name = prop.Title || prop.IUPACName || 'Chemical Compound';
             const rawFormula = prop.MolecularFormula || 'N/A';
             const formattedFormula = formatFormula(rawFormula);
             const weight = prop.MolecularWeight || 'N/A';
-            const imageUrl = `https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/cid/${cid}/PNG?image_size=large`;
+            const imageUrl = `${PUBCHEM_BASE}/pug/compound/cid/${cid}/PNG?image_size=large`;
             const webPageUrl = `https://pubchem.ncbi.nlm.nih.gov/compound/${cid}`;
 
             const card = document.createElement('div');
@@ -142,11 +213,11 @@
                     <span>CID: ${cid}</span>
                 </div>
                 <div class="image-box">
-                    <img src="${imageUrl}" alt="Chemical Structure" loading="lazy">
+                    <img src="${imageUrl}" alt="Chemical Structure" loading="lazy" onerror="this.parentElement.innerHTML='Structure image unavailable<br>Tap VIEW PUBCHEM below'">
                 </div>
                 <div class="footer">
                     <div class="formula">${formattedFormula}</div>
-                    <div class="name" title="${name}">${name}</div>
+                    <div class="name" title="${name.replace(/"/g, '&quot;')}">${name}</div>
                     <div class="meta-row">
                         <div class="weight">Mol. Wt: ${weight} g/mol</div>
                         <a href="${webPageUrl}" target="_blank" rel="noopener noreferrer" class="pubchem-btn">
@@ -165,13 +236,14 @@
             let success = false;
             let attempts = 0;
 
-            // Auto-retry loop to ensure it never gets stuck on sparse CIDs
             while (!success && attempts < 5) {
                 attempts++;
                 const cids = getRandomCids(5);
 
                 try {
-                    const res = await fetch(`https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/cid/${cids.join(',')}/property/IUPACName,MolecularFormula,MolecularWeight/JSON`);
+                    const res = await fetchWithRetry(
+                        `${PUBCHEM_BASE}/pug/compound/cid/${cids.join(',')}/property/Title,IUPACName,MolecularFormula,MolecularWeight/JSON`
+                    );
                     if (!res.ok) continue;
 
                     const data = await res.json();
@@ -179,19 +251,71 @@
                     if (properties.length === 0) continue;
 
                     properties.forEach(prop => {
-                        const card = createReelCard(prop);
-                        feed.appendChild(card);
+                        feed.appendChild(createReelCard(prop));
                     });
 
-                    document.getElementById('loader').style.display = 'none';
+                    loader.style.display = 'none';
                     feed.style.display = 'block';
                     success = true;
                 } catch (err) {
-                    // Silently try next batch if network or parse hiccups occur
+                    // Retry next batch if network or parse hiccup occurs
                 }
             }
 
             isLoading = false;
+        }
+
+        async function resolveCids(query) {
+            // 1. Numeric CID
+            if (/^\d+$/.test(query)) {
+                return { cids: [parseInt(query, 10)], matchedVia: 'cid' };
+            }
+
+            // 2. Molecular formula (e.g. C8H10N4O2, H2SO4)
+            if (looksLikeFormula(query)) {
+                const formulaRes = await fetchWithRetry(
+                    `${PUBCHEM_BASE}/pug/compound/fastformula/${encodeURIComponent(query)}/cids/JSON`
+                );
+                if (formulaRes.ok) {
+                    const formulaData = await formulaRes.json();
+                    const cids = formulaData.IdentifierList?.CID || [];
+                    if (cids.length > 0) return { cids, matchedVia: 'formula' };
+                }
+            }
+
+            // 3. Exact name / synonym
+            const nameRes = await fetchWithRetry(
+                `${PUBCHEM_BASE}/pug/compound/name/${encodeURIComponent(query)}/cids/JSON`
+            );
+            if (nameRes.ok) {
+                const nameData = await nameRes.json();
+                const cids = nameData.IdentifierList?.CID || [];
+                if (cids.length > 0) return { cids, matchedVia: 'name' };
+            }
+
+            // 4. Autocomplete fallback for typos / partial names
+            const autoRes = await fetchWithRetry(
+                `${PUBCHEM_BASE}/autocomplete/compound/${encodeURIComponent(query)}/json?limit=5`,
+                1
+            );
+            if (autoRes.ok) {
+                const autoData = await autoRes.json();
+                const suggestions = autoData.dictionary_terms?.compound || [];
+                for (const suggestion of suggestions) {
+                    const sugRes = await fetchWithRetry(
+                        `${PUBCHEM_BASE}/pug/compound/name/${encodeURIComponent(suggestion)}/cids/JSON`
+                    );
+                    if (sugRes.ok) {
+                        const sugData = await sugRes.json();
+                        const cids = sugData.IdentifierList?.CID || [];
+                        if (cids.length > 0) {
+                            return { cids, matchedVia: 'autocomplete', suggestion };
+                        }
+                    }
+                }
+            }
+
+            return { cids: [], matchedVia: 'none' };
         }
 
         async function handleSearch() {
@@ -199,42 +323,54 @@
             if (!query) return;
 
             isSearchMode = true;
-            document.getElementById('loader').style.display = 'flex';
-            document.getElementById('loaderText').innerText = `SEARCHING PUBCHEM FOR "${query.toUpperCase()}"...`;
+            resetBtn.style.display = 'inline-block';
+            showBanner('');
+            loader.style.display = 'flex';
+            loaderText.innerText = `SEARCHING PUBCHEM FOR "${query.toUpperCase()}"...`;
             feed.style.display = 'none';
             feed.innerHTML = '';
 
             try {
-                const cidRes = await fetch(`https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/name/${encodeURIComponent(query)}/cids/JSON`);
-                let cidList = [];
+                const result = await resolveCids(query);
+                if (result.cids.length === 0) throw new Error('Compound not found');
 
-                if (cidRes.ok) {
-                    const cidData = await cidRes.json();
-                    cidList = cidData.IdentifierList?.CID || [];
-                } else if (!isNaN(query)) {
-                    cidList = [parseInt(query)];
-                }
+                const targetCids = result.cids.slice(0, 5);
+                const propRes = await fetchWithRetry(
+                    `${PUBCHEM_BASE}/pug/compound/cid/${targetCids.join(',')}/property/Title,IUPACName,MolecularFormula,MolecularWeight/JSON`
+                );
+                if (!propRes.ok) throw new Error('Failed to load compound details');
 
-                if (cidList.length === 0) throw new Error('Compound not found');
-
-                const targetCids = cidList.slice(0, 5);
-                const propRes = await fetch(`https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/cid/${targetCids.join(',')}/property/IUPACName,MolecularFormula,MolecularWeight/JSON`);
                 const propData = await propRes.json();
                 const properties = propData.PropertyTable?.Properties || [];
+                if (properties.length === 0) throw new Error('No compound data returned');
 
                 properties.forEach(prop => {
-                    const card = createReelCard(prop);
-                    feed.appendChild(card);
+                    feed.appendChild(createReelCard(prop));
                 });
 
-                document.getElementById('loader').style.display = 'none';
+                if (result.matchedVia === 'autocomplete' && result.suggestion) {
+                    showBanner(`Closest match: "${result.suggestion}"`);
+                }
+
+                feed.scrollTop = 0;
+                loader.style.display = 'none';
                 feed.style.display = 'block';
             } catch (err) {
-                alert(`Could not find compound "${query}". Check spelling or try a CID number.`);
-                isSearchMode = false;
-                document.getElementById('loader').style.display = 'none';
-                feed.style.display = 'block';
+                alert(`Could not find compound "${query}". Check spelling, try a formula (e.g. C8H10N4O2), or enter a CID number.`);
+                resetToRandom();
             }
+        }
+
+        function resetToRandom() {
+            isSearchMode = false;
+            searchInput.value = '';
+            resetBtn.style.display = 'none';
+            showBanner('');
+            feed.innerHTML = '';
+            feed.scrollTop = 0;
+            loader.style.display = 'flex';
+            loaderText.innerText = 'FETCHING PUBCHEM REELS...';
+            fetchMoreRandomCompounds();
         }
 
         // Infinite Scroll Listener
