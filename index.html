@@ -258,6 +258,17 @@
 
         const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
+        function toLocalIsoDate(dateObj) {
+            const y = dateObj.getFullYear();
+            const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+            const d = String(dateObj.getDate()).padStart(2, '0');
+            return `${y}-${m}-${d}`;
+        }
+
+        function isValidIsoDate(str) {
+            return typeof str === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(str);
+        }
+
         function showLoaderError(message) {
             loader.style.display = 'flex';
             loaderSpinner.style.display = 'none';
@@ -561,12 +572,10 @@
         }
 
         function formatDiscoveryDate(work) {
-            const pubDate = work.publication_date;
-            if (!pubDate) return String(work.publication_year || 'Recent');
-            if (pubDate.endsWith('-01-01') && work.publication_year) {
-                return String(work.publication_year);
+            if (isValidIsoDate(work.publication_date)) {
+                return work.publication_date;
             }
-            return pubDate;
+            return work.publication_year ? String(work.publication_year) : 'Date unavailable';
         }
 
         function createDiscoveryCard(work) {
@@ -607,23 +616,25 @@
 
             try {
                 const now = new Date();
-                const today = now.toISOString().slice(0, 10);
+                const today = toLocalIsoDate(now);
+
                 const lookback = new Date(now);
                 lookback.setDate(lookback.getDate() - 120);
-                const fromDate = lookback.toISOString().slice(0, 10);
+                const fromDate = toLocalIsoDate(lookback);
 
                 const filter = encodeURIComponent(
                     `primary_topic.field.id:16,has_abstract:true,type:article,from_publication_date:${fromDate},to_publication_date:${today}`
                 );
-                const url = `https://api.openalex.org/works?filter=${filter}&sort=publication_date:desc&per-page=8&page=${discoveriesPage}`;
+                const url = `https://api.openalex.org/works?filter=${filter}&sort=publication_date:desc&per-page=16&page=${discoveriesPage}`;
 
                 const res = await fetchWithRetry(url);
                 if (!res.ok) throw new Error('Failed to fetch discoveries');
 
                 const data = await res.json();
-                const results = (data.results || []).filter(
-                    (work) => work.publication_date && work.publication_date <= today
-                );
+                const results = (data.results || []).filter((work) => {
+                    const d = work.publication_date;
+                    return isValidIsoDate(d) && d >= fromDate && d <= today && !d.endsWith('-01-01');
+                });
 
                 results.forEach(work => discoveriesFeed.appendChild(createDiscoveryCard(work)));
 
