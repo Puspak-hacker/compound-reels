@@ -7,8 +7,7 @@
     <style>
         * { box-sizing: border-box; margin: 0; padding: 0; }
         body { background-color: #000; color: #fff; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; overflow: hidden; height: 100vh; }
-        
-        /* Top Navigation & Search Bar */
+
         .top-bar {
             position: fixed;
             top: 0;
@@ -69,45 +68,45 @@
             backdrop-filter: blur(6px);
         }
 
-        #loader { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100vh; background: #000; color: #00ffff; font-family: monospace; padding: 20px; text-align: center; }
-        .spinner { border: 4px solid rgba(255,255,255,0.1); width: 50px; height: 50px; border-radius: 50%; border-left-color: #00ffff; animation: spin 1s linear infinite; margin-bottom: 20px; }
+        #loader { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100vh; background: #000; color: #00ffff; font-family: monospace; padding: 20px; text-align: center; gap: 14px; }
+        .spinner { border: 4px solid rgba(255,255,255,0.1); width: 50px; height: 50px; border-radius: 50%; border-left-color: #00ffff; animation: spin 1s linear infinite; margin-bottom: 6px; }
         @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+        #loaderRetry { display: none; }
 
         .reel-container { scroll-snap-type: y mandatory; height: 100vh; overflow-y: scroll; scrollbar-width: none; }
         .reel-container::-webkit-scrollbar { display: none; }
-        
+
         .reel-card { scroll-snap-align: start; height: 100vh; display: flex; flex-direction: column; justify-content: space-between; padding: 84px 24px 86px 24px; background-color: #0c0c0c; position: relative; }
-        
+
         .header { display: flex; justify-content: space-between; align-items: center; font-size: 12px; font-family: monospace; color: #00ffff; }
-        
+
         .image-box { width: 100%; max-width: 350px; height: 40vh; background: #fff; border-radius: 20px; display: flex; align-items: center; justify-content: center; margin: auto; padding: 15px; box-shadow: 0 10px 30px rgba(0,0,0,0.5); color: #333; font-family: monospace; font-size: 13px; text-align: center; }
         .image-box img { max-width: 100%; max-height: 100%; object-fit: contain; }
-        
+
         .footer { padding-bottom: 12px; }
         .formula { font-size: 34px; font-weight: 900; margin-bottom: 6px; letter-spacing: 1px; color: #ffffff; }
         .formula sub { font-size: 0.6em; vertical-align: sub; }
         .name { font-size: 14px; color: #bbb; margin-bottom: 14px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.4; }
-        
+
         .meta-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
         .weight { display: inline-block; background: #1a1a1a; border: 1px solid #333; padding: 8px 14px; border-radius: 20px; font-size: 12px; color: #ffdd00; font-family: monospace; }
-        
-        .pubchem-btn { 
-            display: inline-flex; 
-            align-items: center; 
-            gap: 6px; 
-            background: #00ffff; 
-            color: #000; 
-            text-decoration: none; 
-            font-weight: bold; 
-            padding: 8px 16px; 
-            border-radius: 20px; 
-            font-size: 12px; 
+
+        .pubchem-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background: #00ffff;
+            color: #000;
+            text-decoration: none;
+            font-weight: bold;
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-size: 12px;
             font-family: monospace;
             transition: transform 0.2s;
         }
         .pubchem-btn:active { transform: scale(0.95); }
 
-        /* Discoveries Menu Styles */
         .discoveries-container {
             display: none;
             height: 100vh;
@@ -139,31 +138,14 @@
             border-radius: 12px;
         }
         .discovery-body {
-            my: auto;
+            margin: auto 0;
             display: flex;
             flex-direction: column;
             gap: 14px;
         }
-        .discovery-title {
-            font-size: 24px;
-            font-weight: 800;
-            line-height: 1.3;
-            color: #fff;
-        }
-        .discovery-abstract {
-            font-size: 14px;
-            line-height: 1.55;
-            color: #bbb;
-            display: -webkit-box;
-            -webkit-line-clamp: 6;
-            -webkit-box-orient: vertical;
-            overflow: hidden;
-        }
-        .discovery-authors {
-            font-size: 12px;
-            color: #888;
-            font-family: monospace;
-        }
+        .discovery-title { font-size: 24px; font-weight: 800; line-height: 1.3; color: #fff; }
+        .discovery-abstract { font-size: 14px; line-height: 1.55; color: #bbb; display: -webkit-box; -webkit-line-clamp: 6; -webkit-box-orient: vertical; overflow: hidden; }
+        .discovery-authors { font-size: 12px; color: #888; font-family: monospace; }
         .discovery-journal {
             display: inline-block;
             background: #1a1a1a;
@@ -179,7 +161,6 @@
             text-overflow: ellipsis;
         }
 
-        /* Bottom Shelf Navigation */
         .bottom-shelf {
             position: fixed;
             bottom: 0;
@@ -218,7 +199,6 @@
 </head>
 <body>
 
-    <!-- Top Search Header -->
     <div class="top-bar" id="topBar">
         <input type="text" id="searchInput" class="search-input" placeholder="Search name, formula, or CID...">
         <button onclick="handleSearch()" class="search-btn">SEARCH</button>
@@ -227,19 +207,15 @@
 
     <div id="searchBanner" class="search-banner"></div>
 
-    <!-- Loading Screen -->
     <div id="loader">
-        <div class="spinner"></div>
+        <div class="spinner" id="loaderSpinner"></div>
         <p id="loaderText">FETCHING PUBCHEM REELS...</p>
+        <button id="loaderRetry" class="search-btn" onclick="retryActiveTab()">RETRY</button>
     </div>
 
-    <!-- Reels Container -->
     <div id="feed" class="reel-container" style="display: none;"></div>
-
-    <!-- Latest Chemistry Discoveries Container -->
     <div id="discoveriesFeed" class="discoveries-container"></div>
 
-    <!-- Bottom Shelf Navigation -->
     <nav class="bottom-shelf">
         <button id="tabReels" class="shelf-btn active" onclick="switchTab('reels')">
             <span class="icon">🧪</span>
@@ -253,11 +229,15 @@
 
     <script>
         const PUBCHEM_BASE = 'https://pubchem.ncbi.nlm.nih.gov/rest';
+        const FALLBACK_CIDS = [2244, 5793, 2519, 962, 6322, 702, 176];
+
         const topBar = document.getElementById('topBar');
         const feed = document.getElementById('feed');
         const discoveriesFeed = document.getElementById('discoveriesFeed');
         const loader = document.getElementById('loader');
+        const loaderSpinner = document.getElementById('loaderSpinner');
         const loaderText = document.getElementById('loaderText');
+        const loaderRetry = document.getElementById('loaderRetry');
         const searchInput = document.getElementById('searchInput');
         const searchBanner = document.getElementById('searchBanner');
         const resetBtn = document.getElementById('resetBtn');
@@ -278,11 +258,47 @@
 
         const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
+        function showLoaderError(message) {
+            loader.style.display = 'flex';
+            loaderSpinner.style.display = 'none';
+            loaderText.textContent = message;
+            loaderRetry.style.display = 'inline-block';
+        }
+
+        function showLoaderSpinning(message) {
+            loader.style.display = 'flex';
+            loaderSpinner.style.display = 'block';
+            loaderText.textContent = message;
+            loaderRetry.style.display = 'none';
+        }
+
+        function retryActiveTab() {
+            if (activeTab === 'reels') {
+                resetToRandom();
+            } else {
+                discoveriesLoaded = false;
+                discoveriesFeed.innerHTML = '';
+                discoveriesPage = 1;
+                showLoaderSpinning('LOADING LATEST CHEMISTRY DISCOVERIES...');
+                fetchLatestDiscoveries();
+            }
+        }
+
+        async function fetchWithTimeout(url, timeoutMs = 8000) {
+            const controller = new AbortController();
+            const timer = setTimeout(() => controller.abort(), timeoutMs);
+            try {
+                return await fetch(url, { signal: controller.signal });
+            } finally {
+                clearTimeout(timer);
+            }
+        }
+
         async function fetchWithRetry(url, retries = 2, baseDelayMs = 450) {
             let lastError;
             for (let attempt = 0; attempt <= retries; attempt++) {
                 try {
-                    const res = await fetch(url);
+                    const res = await fetchWithTimeout(url);
                     if ((res.status === 503 || res.status === 429) && attempt < retries) {
                         await sleep(baseDelayMs * (attempt + 1));
                         continue;
@@ -308,6 +324,8 @@
                 if (feed.children.length > 0) {
                     loader.style.display = 'none';
                     feed.style.display = 'block';
+                } else if (!isLoading) {
+                    fetchMoreRandomCompounds();
                 }
             } else {
                 tabDiscoveries.classList.add('active');
@@ -316,8 +334,7 @@
                 searchBanner.style.display = 'none';
                 feed.style.display = 'none';
                 if (!discoveriesLoaded) {
-                    loader.style.display = 'flex';
-                    loaderText.innerText = 'LOADING LATEST CHEMISTRY DISCOVERIES...';
+                    showLoaderSpinning('LOADING LATEST CHEMISTRY DISCOVERIES...');
                     fetchLatestDiscoveries();
                 } else {
                     loader.style.display = 'none';
@@ -388,42 +405,51 @@
             return card;
         }
 
+        async function fetchPropertiesBatch(cids) {
+            const res = await fetchWithRetry(
+                `${PUBCHEM_BASE}/pug/compound/cid/${cids.join(',')}/property/Title,IUPACName,MolecularFormula,MolecularWeight/JSON`,
+                1,
+                300
+            );
+            if (!res.ok) return [];
+            const data = await res.json();
+            return data.PropertyTable?.Properties || [];
+        }
+
         async function fetchMoreRandomCompounds() {
             if (isLoading || isSearchMode) return;
             isLoading = true;
 
-            let success = false;
-            let attempts = 0;
+            try {
+                let properties = [];
+                let attempts = 0;
 
-            while (!success && attempts < 5) {
-                attempts++;
-                const cids = getRandomCids(5);
+                while (properties.length === 0 && attempts < 6) {
+                    attempts++;
+                    const cids = getRandomCids(6);
+                    try {
+                        properties = await fetchPropertiesBatch(cids);
+                    } catch (err) {
+                        console.error('Random CID batch failed:', err);
+                    }
+                }
 
-                try {
-                    const res = await fetchWithRetry(
-                        `${PUBCHEM_BASE}/pug/compound/cid/${cids.join(',')}/property/Title,IUPACName,MolecularFormula,MolecularWeight/JSON`
-                    );
-                    if (!res.ok) continue;
+                if (properties.length === 0 && feed.children.length === 0) {
+                    properties = await fetchPropertiesBatch(FALLBACK_CIDS);
+                }
 
-                    const data = await res.json();
-                    const properties = data.PropertyTable?.Properties || [];
-                    if (properties.length === 0) continue;
-
-                    properties.forEach(prop => {
-                        feed.appendChild(createReelCard(prop));
-                    });
-
+                if (properties.length > 0) {
+                    properties.forEach(prop => feed.appendChild(createReelCard(prop)));
                     if (activeTab === 'reels') {
                         loader.style.display = 'none';
                         feed.style.display = 'block';
                     }
-                    success = true;
-                } catch (err) {
-                    // Retry next batch
+                } else if (feed.children.length === 0 && activeTab === 'reels') {
+                    showLoaderError('PubChem is taking too long to respond.');
                 }
+            } finally {
+                isLoading = false;
             }
-
-            isLoading = false;
         }
 
         async function resolveCids(query) {
@@ -483,8 +509,7 @@
             isSearchMode = true;
             resetBtn.style.display = 'inline-block';
             showBanner('');
-            loader.style.display = 'flex';
-            loaderText.innerText = `SEARCHING PUBCHEM FOR "${query.toUpperCase()}"...`;
+            showLoaderSpinning(`SEARCHING PUBCHEM FOR "${query.toUpperCase()}"...`);
             feed.style.display = 'none';
             feed.innerHTML = '';
 
@@ -493,18 +518,10 @@
                 if (result.cids.length === 0) throw new Error('Compound not found');
 
                 const targetCids = result.cids.slice(0, 5);
-                const propRes = await fetchWithRetry(
-                    `${PUBCHEM_BASE}/pug/compound/cid/${targetCids.join(',')}/property/Title,IUPACName,MolecularFormula,MolecularWeight/JSON`
-                );
-                if (!propRes.ok) throw new Error('Failed to load compound details');
-
-                const propData = await propRes.json();
-                const properties = propData.PropertyTable?.Properties || [];
+                const properties = await fetchPropertiesBatch(targetCids);
                 if (properties.length === 0) throw new Error('No compound data returned');
 
-                properties.forEach(prop => {
-                    feed.appendChild(createReelCard(prop));
-                });
+                properties.forEach(prop => feed.appendChild(createReelCard(prop)));
 
                 if (result.matchedVia === 'autocomplete' && result.suggestion) {
                     showBanner(`Closest match: "${result.suggestion}"`);
@@ -514,6 +531,7 @@
                 loader.style.display = 'none';
                 feed.style.display = 'block';
             } catch (err) {
+                console.error('Search failed:', err);
                 alert(`Could not find compound "${query}". Check spelling, try a formula (e.g. C8H10N4O2), or enter a CID number.`);
                 resetToRandom();
             }
@@ -526,12 +544,10 @@
             showBanner('');
             feed.innerHTML = '';
             feed.scrollTop = 0;
-            loader.style.display = 'flex';
-            loaderText.innerText = 'FETCHING PUBCHEM REELS...';
+            showLoaderSpinning('FETCHING PUBCHEM REELS...');
             fetchMoreRandomCompounds();
         }
 
-        // Convert OpenAlex inverted abstract index into plain text
         function reconstructAbstract(invertedIndex) {
             if (!invertedIndex) return 'Open the paper below to read the full abstract and experimental findings.';
             const words = [];
@@ -540,12 +556,22 @@
                     words[pos] = word;
                 }
             }
-            return words.join(' ').slice(0, 420) + (words.join(' ').length > 420 ? '...' : '');
+            const text = words.join(' ').trim();
+            return text.length > 420 ? `${text.slice(0, 420)}...` : text;
+        }
+
+        function formatDiscoveryDate(work) {
+            const pubDate = work.publication_date;
+            if (!pubDate) return String(work.publication_year || 'Recent');
+            if (pubDate.endsWith('-01-01') && work.publication_year) {
+                return String(work.publication_year);
+            }
+            return pubDate;
         }
 
         function createDiscoveryCard(work) {
             const title = work.title || 'Untitled Chemistry Research';
-            const date = work.publication_date || work.publication_year || 'Recent';
+            const date = formatDiscoveryDate(work);
             const journal = work.primary_location?.source?.display_name || 'Scientific Publication';
             const authors = (work.authorships || []).slice(0, 3).map(a => a.author?.display_name).filter(Boolean).join(', ') || 'Research Team';
             const abstract = reconstructAbstract(work.abstract_inverted_index);
@@ -565,7 +591,7 @@
                 </div>
                 <div class="footer">
                     <div class="meta-row">
-                        <div class="discovery-journal" title="${journal}">${journal}</div>
+                        <div class="discovery-journal" title="${journal.replace(/"/g, '&quot;')}">${journal}</div>
                         <a href="${paperUrl}" target="_blank" rel="noopener noreferrer" class="pubchem-btn">
                             <span>READ PAPER</span> ↗
                         </a>
@@ -580,16 +606,26 @@
             isLoadingDiscoveries = true;
 
             try {
-                // OpenAlex Chemistry field (field ID 16) sorted by most recent publication date
-                const url = `https://api.openalex.org/works?filter=primary_topic.field.id:16,has_abstract:true&sort=publication_date:desc&per-page=8&page=${discoveriesPage}`;
+                const now = new Date();
+                const today = now.toISOString().slice(0, 10);
+                const lookback = new Date(now);
+                lookback.setDate(lookback.getDate() - 120);
+                const fromDate = lookback.toISOString().slice(0, 10);
+
+                const filter = encodeURIComponent(
+                    `primary_topic.field.id:16,has_abstract:true,type:article,from_publication_date:${fromDate},to_publication_date:${today}`
+                );
+                const url = `https://api.openalex.org/works?filter=${filter}&sort=publication_date:desc&per-page=8&page=${discoveriesPage}`;
+
                 const res = await fetchWithRetry(url);
                 if (!res.ok) throw new Error('Failed to fetch discoveries');
 
                 const data = await res.json();
-                const results = data.results || [];
-                results.forEach(work => {
-                    discoveriesFeed.appendChild(createDiscoveryCard(work));
-                });
+                const results = (data.results || []).filter(
+                    (work) => work.publication_date && work.publication_date <= today
+                );
+
+                results.forEach(work => discoveriesFeed.appendChild(createDiscoveryCard(work)));
 
                 discoveriesPage++;
                 discoveriesLoaded = true;
@@ -598,11 +634,12 @@
                     discoveriesFeed.style.display = 'block';
                 }
             } catch (err) {
+                console.error('Discoveries fetch failed:', err);
                 if (!discoveriesLoaded) {
                     discoveriesFeed.innerHTML = `
                         <div class="discovery-card" style="justify-content: center; align-items: center; text-align: center; gap: 16px;">
                             <div class="discovery-title">Could not load discoveries right now.</div>
-                            <button class="search-btn" onclick="discoveriesLoaded = false; fetchLatestDiscoveries();">RETRY</button>
+                            <button class="search-btn" onclick="retryActiveTab()">RETRY</button>
                         </div>
                     `;
                     discoveriesLoaded = true;
@@ -611,12 +648,11 @@
                     loader.style.display = 'none';
                     discoveriesFeed.style.display = 'block';
                 }
+            } finally {
+                isLoadingDiscoveries = false;
             }
-
-            isLoadingDiscoveries = false;
         }
 
-        // Infinite Scroll Listeners
         feed.addEventListener('scroll', () => {
             if (!isSearchMode && feed.scrollTop + feed.clientHeight >= feed.scrollHeight - (window.innerHeight * 2)) {
                 fetchMoreRandomCompounds();
@@ -629,7 +665,6 @@
             }
         });
 
-        // Initial Load
         fetchMoreRandomCompounds();
     </script>
 </body>
