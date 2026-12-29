@@ -314,7 +314,6 @@
             <div class="ai-sheet-header">
                 <div id="aiSheetTitle" class="ai-sheet-title">AI PAPER ASSISTANT</div>
                 <div class="ai-sheet-actions">
-                    <button class="ai-mini-btn" onclick="promptApiKey(true)">API KEY</button>
                     <button class="ai-mini-btn" onclick="closeAiSheet()">CLOSE ✕</button>
                 </div>
             </div>
@@ -338,9 +337,9 @@
     </nav>
 
     <script>
+        const AI_PROXY_URL = 'https://compound-reels-ai.puspaksingharoy2.workers.dev';
+
         const PUBCHEM_BASE = 'https://pubchem.ncbi.nlm.nih.gov/rest';
-        const GEMINI_MODEL = 'gemini-3.5-flash-lite';
-        const GEMINI_KEY_STORAGE = 'compound_reels_gemini_api_key';
         const FALLBACK_CIDS = [2244, 5793, 2519, 962, 6322, 702, 176];
         const MAX_DISCOVERIES_PER_DATE = 2;
 
@@ -745,42 +744,15 @@
             return card;
         }
 
-        function getGeminiApiKey(forcePrompt = false) {
-            const existing = localStorage.getItem(GEMINI_KEY_STORAGE) || '';
-            if (existing && !forcePrompt) return existing;
-            const entered = prompt(
-                'Enter your Gemini API key (saved locally in your browser for AI summaries & follow-up chat):',
-                existing
-            );
-            if (entered && entered.trim()) {
-                const clean = entered.trim();
-                localStorage.setItem(GEMINI_KEY_STORAGE, clean);
-                return clean;
-            }
-            return '';
-        }
-
-        function promptApiKey(force = false) {
-            getGeminiApiKey(force);
-        }
-
         async function callGeminiChat(contents, systemInstruction) {
-            const apiKey = getGeminiApiKey(false);
-            if (!apiKey) {
-                throw new Error('No Gemini API key set. Click API KEY above to add one.');
-            }
-            const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${encodeURIComponent(apiKey)}`;
-            const res = await fetch(endpoint, {
+            const res = await fetch(AI_PROXY_URL, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    systemInstruction: { parts: [{ text: systemInstruction }] },
-                    contents,
-                }),
+                body: JSON.stringify({ systemInstruction, contents }),
             });
             const data = await res.json();
             if (!res.ok) {
-                throw new Error(data?.error?.message || `Gemini API error (${res.status})`);
+                throw new Error(data?.error?.message || data?.error || `AI proxy error (${res.status})`);
             }
             return data?.candidates?.[0]?.content?.parts?.[0]?.text || 'No response generated.';
         }
@@ -829,7 +801,7 @@
                     thread.contents.push({ role: 'model', parts: [{ text: reply }] });
                     thread.messages = [{ role: 'assistant', text: reply }];
                 } catch (err) {
-                    thread.contents.pop();
+                    aiThreads.delete(key);
                     thread.messages = [{ role: 'assistant', text: `Could not generate summary: ${err.message}` }];
                 }
                 if (activeDiscoveryKey === key) renderAiMessages(thread);
