@@ -91,21 +91,28 @@
         .meta-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
         .weight { display: inline-block; background: #1a1a1a; border: 1px solid #333; padding: 8px 14px; border-radius: 20px; font-size: 12px; color: #ffdd00; font-family: monospace; }
 
-        .pubchem-btn {
+        .pubchem-btn, .ai-btn {
             display: inline-flex;
             align-items: center;
             gap: 6px;
             background: #00ffff;
             color: #000;
             text-decoration: none;
+            border: none;
             font-weight: bold;
             padding: 8px 16px;
             border-radius: 20px;
             font-size: 12px;
             font-family: monospace;
+            cursor: pointer;
             transition: transform 0.2s;
         }
-        .pubchem-btn:active { transform: scale(0.95); }
+        .ai-btn {
+            background: rgba(255, 221, 0, 0.16);
+            color: #ffdd00;
+            border: 1px solid rgba(255, 221, 0, 0.45);
+        }
+        .pubchem-btn:active, .ai-btn:active { transform: scale(0.95); }
 
         .discoveries-container {
             display: none;
@@ -160,6 +167,90 @@
             white-space: nowrap;
             overflow: hidden;
             text-overflow: ellipsis;
+        }
+
+        /* AI Summary & Chat Sheet */
+        .ai-sheet-backdrop {
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.72);
+            z-index: 220;
+            display: none;
+            align-items: flex-end;
+            justify-content: center;
+        }
+        .ai-sheet-backdrop.open { display: flex; }
+        .ai-sheet {
+            width: 100%;
+            max-width: 680px;
+            height: 78vh;
+            background: #101214;
+            border-top: 1px solid rgba(0, 255, 255, 0.35);
+            border-radius: 20px 20px 0 0;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+        .ai-sheet-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            padding: 14px 18px;
+            border-bottom: 1px solid #222;
+            font-family: monospace;
+        }
+        .ai-sheet-title {
+            font-size: 13px;
+            color: #00ffff;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        .ai-sheet-actions { display: flex; gap: 8px; }
+        .ai-mini-btn {
+            background: #1d2226;
+            color: #ddd;
+            border: 1px solid #333;
+            border-radius: 10px;
+            padding: 5px 10px;
+            font-size: 11px;
+            font-family: monospace;
+            cursor: pointer;
+        }
+        .ai-messages {
+            flex: 1;
+            overflow-y: auto;
+            padding: 16px 18px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+        .ai-msg {
+            padding: 12px 14px;
+            border-radius: 14px;
+            font-size: 14px;
+            line-height: 1.55;
+            white-space: pre-wrap;
+        }
+        .ai-msg.assistant {
+            background: #171c20;
+            border: 1px solid rgba(0, 255, 255, 0.2);
+            color: #eef5f7;
+        }
+        .ai-msg.user {
+            background: rgba(255, 221, 0, 0.14);
+            border: 1px solid rgba(255, 221, 0, 0.35);
+            color: #fff3b0;
+            align-self: flex-end;
+            max-width: 85%;
+        }
+        .ai-chat-form {
+            display: flex;
+            gap: 8px;
+            padding: 12px 16px;
+            border-top: 1px solid #222;
+            background: #0b0d0f;
         }
 
         .bottom-shelf {
@@ -217,6 +308,24 @@
     <div id="feed" class="reel-container" style="display: none;"></div>
     <div id="discoveriesFeed" class="discoveries-container"></div>
 
+    <!-- AI Summary & Chatbot Sheet -->
+    <div id="aiSheetBackdrop" class="ai-sheet-backdrop" onclick="handleBackdropClick(event)">
+        <div class="ai-sheet">
+            <div class="ai-sheet-header">
+                <div id="aiSheetTitle" class="ai-sheet-title">AI PAPER ASSISTANT</div>
+                <div class="ai-sheet-actions">
+                    <button class="ai-mini-btn" onclick="promptApiKey(true)">API KEY</button>
+                    <button class="ai-mini-btn" onclick="closeAiSheet()">CLOSE ✕</button>
+                </div>
+            </div>
+            <div id="aiMessages" class="ai-messages"></div>
+            <form id="aiChatForm" class="ai-chat-form" onsubmit="handleAiFollowUp(event)">
+                <input id="aiChatInput" class="search-input" type="text" placeholder="Ask a follow-up question about this paper...">
+                <button type="submit" class="search-btn">ASK</button>
+            </form>
+        </div>
+    </div>
+
     <nav class="bottom-shelf">
         <button id="tabReels" class="shelf-btn active" onclick="switchTab('reels')">
             <span class="icon">🧪</span>
@@ -230,6 +339,8 @@
 
     <script>
         const PUBCHEM_BASE = 'https://pubchem.ncbi.nlm.nih.gov/rest';
+        const GEMINI_MODEL = 'gemini-3.5-flash-lite';
+        const GEMINI_KEY_STORAGE = 'compound_reels_gemini_api_key';
         const FALLBACK_CIDS = [2244, 5793, 2519, 962, 6322, 702, 176];
         const MAX_DISCOVERIES_PER_DATE = 2;
 
@@ -246,6 +357,11 @@
         const tabReels = document.getElementById('tabReels');
         const tabDiscoveries = document.getElementById('tabDiscoveries');
 
+        const aiSheetBackdrop = document.getElementById('aiSheetBackdrop');
+        const aiSheetTitle = document.getElementById('aiSheetTitle');
+        const aiMessages = document.getElementById('aiMessages');
+        const aiChatInput = document.getElementById('aiChatInput');
+
         let isLoading = false;
         let isSearchMode = false;
         let activeTab = 'reels';
@@ -257,11 +373,19 @@
         const discoveryDateCounts = new Map();
         const seenDiscoveryIds = new Set();
 
+        const discoveryStore = new Map();
+        const aiThreads = new Map();
+        let activeDiscoveryKey = null;
+
         searchInput.addEventListener('keypress', (e) => {
             if (e.key === 'Enter') handleSearch();
         });
 
         const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+        function escapeAttr(str) {
+            return String(str || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+        }
 
         function toLocalIsoDate(dateObj) {
             const y = dateObj.getFullYear();
@@ -412,7 +536,7 @@
                 </div>
                 <div class="footer">
                     <div class="formula">${formattedFormula}</div>
-                    <div class="name" title="${name.replace(/"/g, '&quot;')}">${name}</div>
+                    <div class="name" title="${escapeAttr(name)}">${name}</div>
                     <div class="meta-row">
                         <div class="weight">Mol. Wt: ${weight} g/mol</div>
                         <a href="${webPageUrl}" target="_blank" rel="noopener noreferrer" class="pubchem-btn">
@@ -586,7 +710,7 @@
             return work.publication_year ? String(work.publication_year) : 'Date unavailable';
         }
 
-        function createDiscoveryCard(work) {
+        function createDiscoveryCard(work, key) {
             const title = work.title || 'Untitled Chemistry Research';
             const date = formatDiscoveryDate(work);
             const journal = work.primary_location?.source?.display_name || 'Scientific Publication';
@@ -608,7 +732,10 @@
                 </div>
                 <div class="footer">
                     <div class="meta-row">
-                        <div class="discovery-journal" title="${journal.replace(/"/g, '&quot;')}">${journal}</div>
+                        <div class="discovery-journal" title="${escapeAttr(journal)}">${journal}</div>
+                        <button class="ai-btn" onclick="openAiSummary('${escapeAttr(key)}')">
+                            <span>SHOW AI SUMMARY</span>
+                        </button>
                         <a href="${paperUrl}" target="_blank" rel="noopener noreferrer" class="pubchem-btn">
                             <span>READ PAPER</span> ↗
                         </a>
@@ -616,6 +743,126 @@
                 </div>
             `;
             return card;
+        }
+
+        function getGeminiApiKey(forcePrompt = false) {
+            const existing = localStorage.getItem(GEMINI_KEY_STORAGE) || '';
+            if (existing && !forcePrompt) return existing;
+            const entered = prompt(
+                'Enter your Gemini API key (saved locally in your browser for AI summaries & follow-up chat):',
+                existing
+            );
+            if (entered && entered.trim()) {
+                const clean = entered.trim();
+                localStorage.setItem(GEMINI_KEY_STORAGE, clean);
+                return clean;
+            }
+            return '';
+        }
+
+        function promptApiKey(force = false) {
+            getGeminiApiKey(force);
+        }
+
+        async function callGeminiChat(contents, systemInstruction) {
+            const apiKey = getGeminiApiKey(false);
+            if (!apiKey) {
+                throw new Error('No Gemini API key set. Click API KEY above to add one.');
+            }
+            const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${encodeURIComponent(apiKey)}`;
+            const res = await fetch(endpoint, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    systemInstruction: { parts: [{ text: systemInstruction }] },
+                    contents,
+                }),
+            });
+            const data = await res.json();
+            if (!res.ok) {
+                throw new Error(data?.error?.message || `Gemini API error (${res.status})`);
+            }
+            return data?.candidates?.[0]?.content?.parts?.[0]?.text || 'No response generated.';
+        }
+
+        function renderAiMessages(thread) {
+            aiMessages.innerHTML = '';
+            thread.messages.forEach(m => {
+                const div = document.createElement('div');
+                div.className = `ai-msg ${m.role}`;
+                div.textContent = m.text;
+                aiMessages.appendChild(div);
+            });
+            aiMessages.scrollTop = aiMessages.scrollHeight;
+        }
+
+        function closeAiSheet() {
+            aiSheetBackdrop.classList.remove('open');
+        }
+
+        function handleBackdropClick(e) {
+            if (e.target === aiSheetBackdrop) closeAiSheet();
+        }
+
+        async function openAiSummary(key) {
+            const paper = discoveryStore.get(key);
+            if (!paper) return;
+            activeDiscoveryKey = key;
+            aiSheetTitle.textContent = paper.title;
+            aiSheetBackdrop.classList.add('open');
+
+            let thread = aiThreads.get(key);
+            if (!thread) {
+                thread = {
+                    systemInstruction: `You are a chemistry research assistant. Summarize and answer follow-up questions grounded strictly in the provided paper metadata.\nTitle: ${paper.title}\nJournal: ${paper.journal}\nDate: ${paper.date}\nAuthors: ${paper.authors}\nAbstract: ${paper.abstract}`,
+                    contents: [],
+                    messages: [{ role: 'assistant', text: 'Generating AI summary...' }],
+                };
+                aiThreads.set(key, thread);
+                renderAiMessages(thread);
+
+                const promptText = 'Give a concise summary of this paper with: 1) Core takeaway, 2) Method/approach, 3) Why it matters for chemistry students.';
+                thread.contents.push({ role: 'user', parts: [{ text: promptText }] });
+
+                try {
+                    const reply = await callGeminiChat(thread.contents, thread.systemInstruction);
+                    thread.contents.push({ role: 'model', parts: [{ text: reply }] });
+                    thread.messages = [{ role: 'assistant', text: reply }];
+                } catch (err) {
+                    thread.contents.pop();
+                    thread.messages = [{ role: 'assistant', text: `Could not generate summary: ${err.message}` }];
+                }
+                if (activeDiscoveryKey === key) renderAiMessages(thread);
+                return;
+            }
+
+            renderAiMessages(thread);
+        }
+
+        async function handleAiFollowUp(e) {
+            e.preventDefault();
+            const question = aiChatInput.value.trim();
+            if (!question || !activeDiscoveryKey) return;
+
+            const thread = aiThreads.get(activeDiscoveryKey);
+            if (!thread) return;
+
+            aiChatInput.value = '';
+            thread.messages.push({ role: 'user', text: question });
+            const pendingIdx = thread.messages.push({ role: 'assistant', text: 'Thinking...' }) - 1;
+            renderAiMessages(thread);
+
+            thread.contents.push({ role: 'user', parts: [{ text: question }] });
+
+            try {
+                const reply = await callGeminiChat(thread.contents, thread.systemInstruction);
+                thread.contents.push({ role: 'model', parts: [{ text: reply }] });
+                thread.messages[pendingIdx] = { role: 'assistant', text: reply };
+            } catch (err) {
+                thread.contents.pop();
+                thread.messages[pendingIdx] = { role: 'assistant', text: `Error: ${err.message}` };
+            }
+            renderAiMessages(thread);
         }
 
         async function fetchLatestDiscoveries() {
@@ -664,7 +911,17 @@
 
                         seenDiscoveryIds.add(id);
                         discoveryDateCounts.set(d, countForDate + 1);
-                        discoveriesFeed.appendChild(createDiscoveryCard(work));
+
+                        const key = `disc_${discoveryStore.size + 1}`;
+                        discoveryStore.set(key, {
+                            title: work.title || 'Untitled Chemistry Research',
+                            date: formatDiscoveryDate(work),
+                            journal: work.primary_location?.source?.display_name || 'Scientific Publication',
+                            authors: (work.authorships || []).slice(0, 3).map(a => a.author?.display_name).filter(Boolean).join(', ') || 'Research Team',
+                            abstract: reconstructAbstract(work.abstract_inverted_index),
+                        });
+
+                        discoveriesFeed.appendChild(createDiscoveryCard(work, key));
                         added++;
                     }
                 }
